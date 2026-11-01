@@ -760,7 +760,6 @@ def build_pickup_reminder_card(show):
     return build_reminder_bubble(
         show=show,
         header_title="📦 可以取票囉！",
-        header_subtitle="",
         body_contents=body_contents,
         alt_text="📦 取票提醒",
     )
@@ -859,7 +858,6 @@ def build_show_day_reminder_card(show):
     return build_reminder_bubble(
         show=show,
         header_title="🎤 好好享受今天的演出 ✨",
-        header_subtitle="",
         body_contents=body_contents,
         alt_text="🎤 演出日提醒",
     )
