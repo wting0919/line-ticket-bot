@@ -625,6 +625,17 @@ def build_action_area(
             "margin": "md",
             "contents": main_buttons,
         },
+        {
+            "type": "box",
+            "layout": "horizontal",
+            "margin": "sm",
+            "contents": [
+                build_action_button(
+                    label="📋 複製文字資料",
+                    action_text=f"複製資料ID {show['id']}",
+                )
+            ],
+        },
     ]
 
     if status == "待搶票":
@@ -1001,6 +1012,186 @@ def build_view_show_card(
         ),
     )
 
+# =========================================================
+# 複製完整演出資料
+# =========================================================
+
+def build_copy_show_text(show):
+    """
+    將演出資料整理成可直接複製的純文字。
+    """
+
+    lines = [
+        f"🎤 {get_show_name(show)}",
+        "",
+    ]
+
+    def add_field(label, value):
+        if value is None:
+            return
+
+        if isinstance(value, str):
+            value = value.strip()
+        else:
+            value = str(value).strip()
+
+        if value:
+            lines.append(f"{label}：{value}")
+
+    add_field("活動", show.get("活動"))
+
+    if show.get("演出日期"):
+        add_field(
+            "演出日期",
+            format_show_dates(show.get("演出日期")),
+        )
+
+    if show.get("搶票時間"):
+        add_field(
+            "搶票時間",
+            format_datetime_with_weekday(
+                show.get("搶票時間")
+            ),
+        )
+
+    add_field("售票平台", show.get("售票平台"))
+    add_field("售票網址", show.get("售票網址"))
+
+    if show.get("價格張數"):
+        add_field(
+            "價格張數",
+            format_price(show.get("價格張數")),
+        )
+
+    add_field("售票階段", show.get("售票階段"))
+    add_field("會員資訊", show.get("會員資訊"))
+    add_field("注意事項", show.get("注意事項"))
+
+    add_field(
+        "搶票狀態",
+        show.get("搶票狀態", "待搶票"),
+    )
+
+    if show.get("取票日期"):
+        add_field(
+            "取票日期",
+            format_date_with_weekday(
+                show.get("取票日期")
+            ),
+        )
+
+    add_field(
+        "取票狀態",
+        show.get("取票狀態", "未取票"),
+    )
+
+    add_field("取票人", show.get("取票人"))
+    add_field("搶票大師", show.get("搶票大師"))
+    add_field("備註", show.get("備註"))
+
+    return "\n".join(lines)
+
+
+def handle_copy_show_data(event, text, user_id=None):
+    """
+    支援：
+    複製資料ID <演出ID>
+    """
+
+    try:
+        show_id = text.replace(
+            "複製資料ID",
+            "",
+            1,
+        ).strip()
+
+        if not show_id:
+            config.line_bot_api.reply_message(
+                event.reply_token,
+                TextSendMessage(
+                    text="請輸入格式：\n複製資料ID 1"
+                ),
+            )
+            return True
+
+        shows = get_all_shows() or []
+
+        show = next(
+            (
+                item
+                for item in shows
+                if str(item.get("id", "")).strip() == show_id
+            ),
+            None,
+        )
+
+        if show is None:
+            config.line_bot_api.reply_message(
+                event.reply_token,
+                TextSendMessage(
+                    text="❌ 找不到這筆演出資料"
+                ),
+            )
+            return True
+
+        copy_text = build_copy_show_text(show)
+
+        # LINE 單則文字訊息最多 5000 字元。
+        # 超過時分段回傳，每則控制在 4500 字元。
+        max_length = 4500
+        messages = [
+            TextSendMessage(
+                text=copy_text[i:i + max_length]
+            )
+            for i in range(
+                0,
+                len(copy_text),
+                max_length,
+            )
+        ]
+
+        # LINE Reply API 一次最多回覆 5 則訊息。
+        if len(messages) > 5:
+            config.line_bot_api.reply_message(
+                event.reply_token,
+                TextSendMessage(
+                    text="❌ 資料內容過長，無法一次完整回傳。"
+                ),
+            )
+            return True
+
+        config.line_bot_api.reply_message(
+            event.reply_token,
+            messages,
+        )
+
+        return True
+
+    except Exception as error:
+
+        print(
+            "[複製完整資料] 發生錯誤：",
+            repr(error),
+            flush=True,
+        )
+
+        try:
+            config.line_bot_api.reply_message(
+                event.reply_token,
+                TextSendMessage(
+                    text="❌ 複製資料失敗，請稍後再試。"
+                ),
+            )
+
+        except Exception as reply_error:
+
+            print(
+                "[複製完整資料] 錯誤訊息回覆失敗：",
+                repr(reply_error),
+                flush=True,
+            )
+
+        return True
 
 # =========================================================
 # 查看功能

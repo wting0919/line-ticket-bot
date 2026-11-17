@@ -88,6 +88,7 @@ from serial import (
 
 from view_show import (
     handle_view_show,
+    handle_copy_show_data,
 )
 
 from helpers import (
@@ -504,6 +505,20 @@ def handle_message(event):
             event,
             text,
             user_id
+        )
+
+        return
+
+    # =====================
+    # 複製文字資料
+    # =====================
+
+    elif text.startswith("複製資料ID"):
+
+        handle_copy_show_data(
+            event,
+            text,
+            user_id,
         )
 
         return
