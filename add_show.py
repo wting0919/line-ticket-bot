@@ -319,8 +319,10 @@ def handle_add_show_flow(event, text, user_id):
             TextSendMessage(
                 text=(
                     "📅 請輸入演出日期\n\n"
-                    "例如：10/1\n"
-                    "或：2026/10/1"
+                    "單日：10/1\n"
+                    "兩天：10/1、10/2\n"
+                    "完整年份：2026/10/1、2026/10/2\n\n"
+                    "多個日期請用「、」分隔"
                 ),
                 quick_reply=simple_quick_reply([
                     ("❌ 取消", "取消"),
@@ -337,20 +339,43 @@ def handle_add_show_flow(event, text, user_id):
     if step == "show_date":
 
         try:
+            # 支援單日及多日輸入
+            date_texts = [
+                item.strip()
+                for item in text.replace(",", "、").replace("，", "、").split("、")
+                if item.strip()
+            ]
 
-            data["演出日期"] = normalize_show_date(
-                text
+            if not date_texts:
+                raise ValueError("日期不可空白")
+
+            # 每個日期分別正規化
+            normalized_dates = [
+                normalize_show_date(item)
+                for item in date_texts
+            ]
+
+            # 去除重複日期，保留輸入順序
+            normalized_dates = list(dict.fromkeys(normalized_dates))
+
+            # 仍使用原本的演出日期欄位
+            data["演出日期"] = (
+                normalized_dates[0]
+                if len(normalized_dates) == 1
+                else normalized_dates
             )
 
-        except ValueError:
+        except (ValueError, TypeError):
 
             reply_message(
                 event,
                 TextSendMessage(
                     text=(
                         "❌ 日期格式不正確\n\n"
-                        "請輸入：10/1\n"
-                        "或：2026/10/1"
+                        "單日：10/1\n"
+                        "兩天：10/1、10/2\n"
+                        "完整年份：2026/10/1、2026/10/2\n\n"
+                        "多個日期請用「、」分隔"
                     ),
                     quick_reply=simple_quick_reply([
                         ("❌ 取消", "取消"),

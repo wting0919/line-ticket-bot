@@ -739,7 +739,7 @@ def build_pickup_reminder_card(show):
             icon="📅",
             label="取票日期",
             value=format_date_with_weekday(
-                show.get("取票日期")
+                show.get("取票日期", "")
             ),
             margin="lg",
         ),

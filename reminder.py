@@ -65,6 +65,7 @@ def check_reminders():
             "30分鐘": False,
             "10分鐘": False,
             "取票": False,
+            "取票日期": {},
             "演出日": False,
         }
 
@@ -237,79 +238,135 @@ def check_reminders():
 
             try:
 
-                pickup_time = parse_datetime(
-                    f"{show['取票日期']} 13:00"
+                pickup_dates = split_show_dates(
+                    show.get("取票日期", "")
                 )
 
-                if pickup_time is None:
-                    raise ValueError(
-                        f"無法解析取票日期：{show['取票日期']}"
+                pickup_flags = show["提醒"].get(
+                    "取票日期",
+                    {}
+                )
+
+                if not isinstance(pickup_flags, dict):
+                    pickup_flags = {}
+
+                # 舊資料相容：
+                # 如果以前已經發送過取票提醒，
+                # 將第一個日期視為已提醒。
+                if (
+                    show["提醒"].get("取票") is True
+                    and not pickup_flags
+                    and pickup_dates
+                ):
+                    pickup_flags[pickup_dates[0]] = True
+
+                for pickup_date in pickup_dates:
+
+                    # 這一天已經提醒過就跳過
+                    if pickup_flags.get(pickup_date, False):
+                        continue
+
+                    pickup_time = parse_datetime(
+                        f"{pickup_date} 13:00"
                     )
 
-                if (
-                    pickup_time
-                    <= now
-                    < pickup_time + timedelta(minutes=1)
-                    and not show["提醒"]["取票"]
-                    and show.get("搶票狀態") == "已搶票"
-                ):
-
-                    try:
-
-                        config.line_bot_api.push_message(
-                            config.GROUP_ID,
-                            build_pickup_reminder_card(show),
+                    if pickup_time is None:
+                        print(
+                            "無法解析取票日期：",
+                            pickup_date,
+                            flush=True,
                         )
+                        continue
 
-                        ticket_master = show.get(
-                            "搶票大師",
-                            ""
-                        ).strip()
-
-                        pickup_person = show.get(
-                            "取票人",
-                            ""
-                        ).strip()
-
-                        if pickup_person:
-
-                            if (
-                                ticket_master
-                                and ticket_master != pickup_person
-                            ):
-
-                                config.push_mention_message(
-                                    config.GROUP_ID,
-                                    "🎯 取票序號出來囉～ 🐱",
-                                    [ticket_master],
-                                )
-
-                                config.push_mention_message(
-                                    config.GROUP_ID,
-                                    "👤 記得去取票～",
-                                    [pickup_person],
-                                )
-
-                            else:
-
-                                config.push_mention_message(
-                                    config.GROUP_ID,
-                                    "👤 記得去取票～",
-                                    [pickup_person],
-                                )
-
-                    except Exception as error:
+                    if (
+                        pickup_time <= now
+                        < pickup_time + timedelta(minutes=2)
+                        and show.get("搶票狀態") == "已搶票"
+                        and show.get("取票狀態") != "已取票"
+                    ):
 
                         print(
-                            "取票提醒推播失敗：",
-                            repr(error),
+                            ">>> 發送取票提醒：",
+                            pickup_date,
                             flush=True,
                         )
 
-                    else:
+                        try:
 
-                        show["提醒"]["取票"] = True
+                            config.line_bot_api.push_message(
+                                config.GROUP_ID,
+                                build_pickup_reminder_card(show),
+                            )
+
+                        except Exception as error:
+
+                            print(
+                                "取票提醒推播失敗：",
+                                pickup_date,
+                                repr(error),
+                                flush=True,
+                            )
+
+                            continue
+
+                        # 記錄這一天已經提醒
+                        pickup_flags[pickup_date] = True
+
+                        show["提醒"]["取票日期"] = pickup_flags
+
+                        # 所有日期都提醒過，才將舊狀態設為 True
+                        show["提醒"]["取票"] = all(
+                            pickup_flags.get(d, False)
+                            for d in pickup_dates
+                        )
+
                         update_show(show)
+
+                        # 取票人員通知
+                        try:
+
+                            ticket_master = (
+                                show.get("搶票大師") or ""
+                            ).strip()
+
+                            pickup_person = (
+                                show.get("取票人") or ""
+                            ).strip()
+
+                            if pickup_person:
+
+                                if (
+                                    ticket_master
+                                    and ticket_master != pickup_person
+                                ):
+
+                                    config.push_mention_message(
+                                        config.GROUP_ID,
+                                        "🎯 取票序號出來囉～ 🐱",
+                                        [ticket_master],
+                                    )
+
+                                    config.push_mention_message(
+                                        config.GROUP_ID,
+                                        "👤 記得去取票～",
+                                        [pickup_person],
+                                    )
+
+                                else:
+
+                                    config.push_mention_message(
+                                        config.GROUP_ID,
+                                        "👤 記得去取票～",
+                                        [pickup_person],
+                                    )
+
+                        except Exception as error:
+
+                            print(
+                                "取票人員通知失敗：",
+                                repr(error),
+                                flush=True,
+                            )
 
             except Exception as error:
 

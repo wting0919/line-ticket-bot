@@ -272,13 +272,26 @@ def normalize_pickup_date(value, show_date):
             value.replace("天前", "").strip()
         )
 
-        event_date = parse_date(
-            split_show_dates(show_date)[0]
-        )
+        show_dates = split_show_dates(show_date)
 
-        return (
-            event_date - timedelta(days=days)
-        ).strftime("%Y/%m/%d")
+        pickup_dates = []
+
+        for show_date in show_dates:
+
+            event_date = parse_date(show_date)
+
+            if event_date is None:
+                raise ValueError("演出日期格式錯誤")
+
+            pickup_date = (
+                event_date - timedelta(days=days)
+            )
+
+            pickup_dates.append(
+                pickup_date.strftime("%Y/%m/%d")
+            )
+
+        return "、".join(pickup_dates)
 
     return normalize_show_date(value)
 
