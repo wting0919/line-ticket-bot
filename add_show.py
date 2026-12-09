@@ -358,12 +358,8 @@ def handle_add_show_flow(event, text, user_id):
             # 去除重複日期，保留輸入順序
             normalized_dates = list(dict.fromkeys(normalized_dates))
 
-            # 仍使用原本的演出日期欄位
-            data["演出日期"] = (
-                normalized_dates[0]
-                if len(normalized_dates) == 1
-                else normalized_dates
-            )
+            # 多個日期統一儲存成字串，以「、」分隔
+            data["演出日期"] = "、".join(normalized_dates)
 
         except (ValueError, TypeError):
 
