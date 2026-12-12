@@ -96,29 +96,52 @@ def check_reminders():
 
             # 前一天 21:00
 
-            remind_time = (
-                ticket_time - timedelta(days=1)
+            remind_date = ticket_time.date() - timedelta(days=1)
+
+            remind_time = datetime.combine(
+                remind_date,
+                datetime.min.time()
             ).replace(
                 hour=21,
                 minute=0,
                 second=0,
-                microsecond=0
+                microsecond=0,
+            )
+
+            already_reminded = show["提醒"].get(
+                "前一天",
+                False
+            )
+
+            ticket_status = show.get(
+                "搶票狀態",
+                "待搶票"
             )
 
             print(
-                "前一天提醒：",
+                "[前一天21:00提醒檢查]",
+                f"演出={get_show_name(show)}",
                 f"現在={now}",
+                f"搶票時間={ticket_time}",
                 f"提醒時間={remind_time}",
-                f"已提醒={show['提醒']['前一天']}",
-                f"搶票狀態={show.get('搶票狀態')}",
+                f"已提醒={already_reminded}",
+                f"搶票狀態={ticket_status}",
                 flush=True,
             )
 
+            # 到達前一天晚上 9 點後即可補發，
+            # 但不能超過正式搶票時間。
             if (
                 now >= remind_time
-                and not show["提醒"]["前一天"]
-                and show.get("搶票狀態") != "已搶票"
+                and now < ticket_time
+                and not already_reminded
+                and ticket_status != "已搶票"
             ):
+
+                print(
+                    ">>> 符合前一天21:00提醒條件，準備推播",
+                    flush=True,
+                )
 
                 try:
 
@@ -138,7 +161,34 @@ def check_reminders():
                 else:
 
                     show["提醒"]["前一天"] = True
-                    update_show(show)
+
+                    try:
+
+                        update_show(show)
+
+                        print(
+                            ">>> 前一天21:00提醒發送成功，狀態已更新",
+                            flush=True,
+                        )
+
+                    except Exception as e:
+
+                        print(
+                            "前一天提醒已推播，但更新資料失敗：",
+                            repr(e),
+                            flush=True,
+                        )
+
+            else:
+
+                print(
+                    ">>> 前一天提醒未觸發",
+                    f"已提醒={already_reminded}",
+                    f"已搶票={ticket_status == '已搶票'}",
+                    f"尚未到提醒時間={now < remind_time}",
+                    f"已超過搶票時間={now >= ticket_time}",
+                    flush=True,
+                )
 
             diff = ticket_time - now
 
